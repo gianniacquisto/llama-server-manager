@@ -201,6 +201,7 @@ class ModelManager:
                 use_revision = revision
                 # If a non-revision pattern was provided, treat as filename filter
                 filename_pattern = None
+                files = None  # will be set below if revision or specific_file
                 if revision and not specific_file:
                     try:
                         files = hf.list_repo_files(repo_id, revision=use_revision)
@@ -211,6 +212,10 @@ class ModelManager:
                         files = hf.list_repo_files(repo_id)
                 elif revision:
                     files = hf.list_repo_files(repo_id, revision=use_revision)
+
+                # list files if we haven't already
+                if files is None:
+                    files = hf.list_repo_files(repo_id)
 
                 # find gguf files
                 gguf_files = [f for f in files if f.endswith(".gguf")]

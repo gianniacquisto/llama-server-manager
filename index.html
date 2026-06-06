@@ -280,7 +280,8 @@ async function searchHF() {
   if (!query) return;
   $('hfResults').innerHTML = '<div class="model-empty">Searching…</div>';
   try {
-    const r = await fetch(`${API}/models/search?${encodeURIComponent('q=' + query)}`);
+    const params = new URLSearchParams({ q: query, limit: 10 });
+    const r = await fetch(`${API}/models/search?${params}`);
     const data = await r.json();
     hfResults = data.results || [];
     renderHFResults();
