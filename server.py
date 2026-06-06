@@ -364,7 +364,6 @@ class ServerController:
                 self._ring.push(f"[server] {line}")
                 if "server is listening" in line:
                     self._set_ready(True)
-                    return  # ready — no need to keep reading
         # stream closed without seeing "server is listening"
         # process may have crashed; the poll() check in status() will catch it
 
