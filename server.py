@@ -18,11 +18,17 @@ from urllib.error import URLError
 
 # ── paths ──────────────────────────────────────────────────────────────────────
 HERE = os.path.dirname(os.path.abspath(__file__))
-LLAMA_SERVER = os.path.expanduser("~/projects/llama.cpp/build/bin/llama-server")
-MODEL_DIRS = [
+LLAMA_SERVER = os.environ.get(
+    "LLAMA_SERVER_PATH",
+    os.path.expanduser("~/projects/llama.cpp/build/bin/llama-server"),
+)
+_MODEL_DIRS_DEFAULT = ":".join([
     os.path.expanduser("~/projects/llama.cpp/models"),
     os.path.expanduser("~/llms"),
     os.path.expanduser("~/.cache/huggingface"),
+])
+MODEL_DIRS = [
+    os.path.expanduser(d) for d in os.environ.get("MODEL_DIRS", _MODEL_DIRS_DEFAULT).split(":")
 ]
 RING_SIZE = 2000  # log lines kept in memory
 MIN_MODEL_SIZE = 50 * 1024 * 1024  # 50 MB
