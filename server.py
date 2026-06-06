@@ -482,7 +482,12 @@ class ServerController:
 
 
 # ── model discovery ────────────────────────────────────────────────────────────
-def discover_models() -> list[dict]:
+def discover_models(ring: RingBuffer | None = None) -> list[dict]:
+    """Scan MODEL_DIRS for .gguf files and return metadata.
+
+    Args:
+        ring: optional ring buffer to log discovery results into.
+    """
     models: list[dict] = []
     seen = set()
     found_count = 0
@@ -513,8 +518,8 @@ def discover_models() -> list[dict]:
                     "size_M": round(sz / 1024 / 1024, 1),
                     "dir": os.path.relpath(root, base),
                 })
-    if found_count:
-        controller._log(f"📚 Discovered {found_count} model(s) in {len(MODEL_DIRS)} dirs")
+    if found_count and ring:
+        ring.push(f"[manager] 📚 Discovered {found_count} model(s) in {len(MODEL_DIRS)} dirs")
     return models
 
 
@@ -561,7 +566,7 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/models":
-            self._json(200, {"models": discover_models()})
+            self._json(200, {"models": discover_models(controller._ring)})
             return
 
         if path == "/api/models/search":
