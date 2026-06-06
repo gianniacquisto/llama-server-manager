@@ -66,6 +66,8 @@ class ServerController:
         self._start_time: float = 0.0
         self._ready = False
         self._lock_ready = threading.Lock()
+        self._ready_timeout: float = 0.0  # time at which ready check expires
+        self._ready_timeout_lock = threading.Lock()
 
     # -- helpers --
     def _is_ready(self) -> bool:
@@ -75,16 +77,38 @@ class ServerController:
     def _set_ready(self, v: bool):
         with self._lock_ready:
             self._ready = v
+        if v:
+            with self._ready_timeout_lock:
+                self._ready_timeout = 0.0  # clear timeout once ready
+
+    def _watchdog_thread(self, proc: subprocess.Popen, timeout: float):
+        """If the process doesn't become ready within timeout, log a warning."""
+        time.sleep(timeout)
+        with self._ready_timeout_lock:
+            expired = self._ready_timeout > 0
+        if expired and not self._is_ready():
+            with self._lock:
+                dead = proc.poll() is not None
+            if dead:
+                self._log(f"llama-server (PID {proc.pid}) exited before becoming ready")
+            else:
+                self._log(f"llama-server (PID {proc.pid}) did not become ready within {timeout}s — may still be downloading")
 
     # -- thread that reads child stdout/stderr --
     def _reader_thread(self, proc: subprocess.Popen):
         """Continuously drain stdout/stderr into the ring buffer and watch for ready."""
-        for stream_name in ("stdout", "stderr"):
-            stream = getattr(proc, stream_name)
+        # When stderr=STDOUT, proc.stderr is None — just read from stdout
+        streams = [proc.stdout]
+        if proc.stderr is not None:
+            streams.append(proc.stderr)
+        for stream in streams:
             for line in iter(stream.readline, ""):
                 self._ring.push(f"[server] {line}")
                 if "server is listening" in line:
                     self._set_ready(True)
+                    return  # ready — no need to keep reading
+        # stream closed without seeing "server is listening"
+        # process may have crashed; the poll() check in status() will catch it
 
     def _log(self, msg: str):
         """Push a manager-side log line into the ring buffer."""
@@ -107,6 +131,7 @@ class ServerController:
         else:
             cmd += ["-hf", model]
             self._log(f"Starting llama-server (HF download) → {model}")
+            self._log("(watch the [server] logs below for download progress)")
         cmd += ["--host", host, "--port", str(port),
                 "--ctx-size", str(ctx_size),
                 "--n-gpu-layers", str(n_gpu_layers)]
@@ -134,6 +159,16 @@ class ServerController:
 
         self._proc = proc
         self._log(f"llama-server PID {proc.pid} started")
+
+        # watchdog: if not ready after 120 s, mark as timed out
+        ready_timeout = 120.0
+        with self._ready_timeout_lock:
+            self._ready_timeout = time.time() + ready_timeout
+        t_watch = threading.Thread(
+            target=self._watchdog_thread, args=(proc, ready_timeout), daemon=True
+        )
+        t_watch.start()
+
         t = threading.Thread(target=self._reader_thread, args=(proc,), daemon=True)
         t.start()
         return {"ok": True}
