@@ -294,17 +294,24 @@ class ModelManager:
 
     # -- delete --
     def delete_model(self, path: str) -> dict:
-        """Delete a model file. Returns result."""
-        if not os.path.isfile(path):
+        """Delete a model file. Returns result.
+
+        Only allows deletion inside MODEL_DIRS to prevent path traversal.
+        """
+        resolved = os.path.realpath(path)
+        allowed = any(resolved.startswith(os.path.realpath(d)) for d in MODEL_DIRS)
+        if not allowed:
+            return {"ok": False, "error": f"Path not allowed (must be inside a model dir): {path}"}
+        if not os.path.isfile(resolved):
             return {"ok": False, "error": f"File not found: {path}"}
         try:
-            size = os.path.getsize(path)
-            name = os.path.basename(path)
-            os.remove(path)
+            size = os.path.getsize(resolved)
+            name = os.path.basename(resolved)
+            os.remove(resolved)
             self._log(f"🗑 Deleted {name} ({size / 1e6:.1f} MB freed)")
-            return {"ok": True, "deleted": path, "freed_mb": round(size / 1024 / 1024, 1)}
+            return {"ok": True, "deleted": resolved, "freed_mb": round(size / 1024 / 1024, 1)}
         except Exception as e:
-            self._log(f"❌ Delete failed for {path}: {e}")
+            self._log(f"❌ Delete failed for {resolved}: {e}")
             return {"ok": False, "error": str(e)}
 
 
