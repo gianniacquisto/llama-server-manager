@@ -1,0 +1,20 @@
+[project]
+name = "llama-server-manager"
+version = "0.1.0"
+description = "A lightweight, zero-dependency web UI to manage llama.cpp's llama-server"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+download = ["huggingface_hub"]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+]
+
+

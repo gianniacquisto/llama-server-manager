@@ -33,6 +33,12 @@
   .status-running  .dot { background: var(--green); animation: pulse 1s infinite; }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
 
+  /* tabs */
+  .tabs { display: flex; gap: 4px; margin-bottom: 16px; }
+  .tab { padding: 8px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0; color: var(--muted); cursor: pointer; font-size: .85rem; font-weight: 600; transition: all .15s; }
+  .tab:hover { color: var(--text); background: #21262d; }
+  .tab.active { color: var(--accent); border-bottom-color: var(--surface); background: var(--bg); }
+
   /* sections */
   .section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
   .section h2 { font-size: 1rem; margin-bottom: 12px; color: var(--text); }
@@ -50,6 +56,37 @@
   .model-item .name { font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .model-item .meta { font-size: .75rem; color: var(--muted); }
   .model-empty { color: var(--muted); font-size: .85rem; padding: 16px; text-align: center; }
+
+  /* download progress */
+  .download-progress { margin-top: 12px; }
+  .progress-bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; margin: 6px 0; }
+  .progress-bar .fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width .3s; }
+  .progress-text { font-size: .78rem; color: var(--muted); }
+  .progress-actions { display: flex; gap: 8px; margin-top: 6px; }
+  .progress-actions button { font-size: .78rem; padding: 4px 10px; }
+  .progress-done { color: var(--green); font-size: .85rem; }
+  .progress-error { color: var(--red); font-size: .78rem; }
+
+  /* hf search results */
+  .hf-search-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+  .hf-search-bar input { flex: 1; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: .9rem; outline: none; }
+  .hf-search-bar input:focus { border-color: var(--accent); }
+  .hf-search-bar button { padding: 8px 14px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius); cursor: pointer; font-weight: 600; }
+  .hf-result { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 6px; cursor: pointer; transition: background .15s; border: 1px solid transparent; margin-bottom: 4px; }
+  .hf-result:hover { background: #21262d; border-color: var(--border); }
+  .hf-result .icon { font-size: 1.2rem; }
+  .hf-result .info { flex: 1; min-width: 0; }
+  .hf-result .name { font-size: .9rem; font-weight: 600; }
+  .hf-result .meta { font-size: .75rem; color: var(--muted); display: flex; gap: 12px; }
+  .hf-result .download-btn { padding: 6px 12px; background: var(--green); color: #fff; border: none; border-radius: var(--radius); cursor: pointer; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+  .hf-result .download-btn:hover { opacity: .85; }
+  .hf-files-toggle { font-size: .75rem; color: var(--accent); cursor: pointer; margin-top: 4px; padding: 2px 6px; border-radius: 4px; background: transparent; border: none; }
+  .hf-files-toggle:hover { background: #21262d; }
+  .hf-files-list { max-height: 0; overflow: hidden; transition: max-height .3s ease; padding-left: 12px; }
+  .hf-files-list.open { max-height: 400px; overflow-y: auto; }
+  .hf-file-item { display: flex; align-items: center; gap: 6px; padding: 3px 8px; font-size: .75rem; color: var(--muted); border-radius: 4px; margin-bottom: 2px; cursor: pointer; }
+  .hf-file-item:hover { background: #21262d; color: var(--text); }
+  .hf-file-item.selected { color: var(--accent); background: #1f3a5f; }
 
   /* manual input */
   .manual-row { display: flex; gap: 8px; margin-top: 12px; }
@@ -98,17 +135,55 @@
     <span id="statusMeta"></span>
   </div>
 
-  <!-- model picker -->
-  <div class="section">
-    <h2>Models <small>click to select · or type a path / HF ref below</small></h2>
-    <input class="model-search" id="modelSearch" placeholder="Filter models…" autocomplete="off">
-    <div class="model-list" id="modelList">
-      <div class="model-empty">Loading models…</div>
+  <!-- tabs -->
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('library')">📚 Library</div>
+    <div class="tab" onclick="switchTab('server')">🚀 Server</div>
+  </div>
+
+  <!-- library tab -->
+  <div id="tabLibrary">
+    <!-- hf search -->
+    <div class="section">
+      <h2>Download from Hugging Face</h2>
+      <div class="hf-search-bar">
+        <input id="hfSearch" placeholder="Search models (e.g. Qwen2.5-7B-Instruct-GGUF)" autocomplete="off">
+        <button onclick="searchHF()">Search</button>
+      </div>
+      <div id="hfResults"></div>
     </div>
-    <div class="manual-row">
-      <input id="manualModel" placeholder="Or paste a model path or huggingface ref (e.g. Qwen/Qwen2.5-7B-Instruct-GGUF)">
-      <button onclick="selectManual()">Select</button>
+
+    <!-- local models -->
+    <div class="section">
+      <h2>Local Models <small id="localCount"></small></h2>
+      <input class="model-search" id="modelSearch" placeholder="Filter models…" autocomplete="off">
+      <div class="model-list" id="modelList">
+        <div class="model-empty">Loading models…</div>
+      </div>
     </div>
+
+    <!-- download progress -->
+    <div class="section" id="downloadProgress" style="display:none">
+      <h2>Downloads</h2>
+      <div id="downloadList"></div>
+    </div>
+  </div>
+
+  <!-- server tab -->
+  <div id="tabServer" style="display:none">
+    <!-- model picker -->
+    <div class="section">
+      <h2>Model <small>click to select · or type a path / HF ref below</small></h2>
+      <input class="model-search" id="modelSearchServer" placeholder="Filter models…" autocomplete="off" style="display:none">
+      <div class="model-list" id="modelListServer">
+        <div class="model-empty">Switch to Library tab to manage models</div>
+      </div>
+      <div class="manual-row">
+        <input id="manualModel" placeholder="Or paste a path, HF repo (e.g. Qwen/Qwen2.5-7B-Instruct-GGUF), or with revision (e.g. org/repo:branch) or URL">
+        <button onclick="selectManual()">Select</button>
+      </div>
+    </div>
+
   </div>
 
   <!-- launch config -->
@@ -179,6 +254,192 @@ function getConfig() {
 // ── state ────────────────────────────────────────────────────────────────────────
 let selectedModel = '';
 let models = [];
+let hfResults = [];
+let activeTab = 'library';
+let downloadIntervals = {}; // model_id -> interval
+let modelManagerStatus = {}; // model_id -> status (from polling)
+let selectedFileForRepo = {}; // repo_id -> selected filename
+let expandedRepos = {}; // repo_id -> bool
+
+// ── tabs ─────────────────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  $('tabLibrary').style.display = tab === 'library' ? '' : 'none';
+  $('tabServer').style.display = tab === 'server' ? '' : 'none';
+  if (tab === 'library') {
+    loadModels();
+    $('modelSearch').style.display = '';
+  }
+}
+
+// ── HF search ────────────────────────────────────────────────────────────────────
+async function searchHF() {
+  const query = $('hfSearch').value.trim();
+  if (!query) return;
+  $('hfResults').innerHTML = '<div class="model-empty">Searching…</div>';
+  try {
+    const r = await fetch(`${API}/models/search?${encodeURIComponent('q=' + query)}`);
+    const data = await r.json();
+    hfResults = data.results || [];
+    renderHFResults();
+  } catch (e) {
+    $('hfResults').innerHTML = '<div class="model-empty">Search failed: ' + esc(e.message) + '</div>';
+  }
+}
+
+$('hfSearch').addEventListener('keydown', e => { if (e.key === 'Enter') searchHF(); });
+
+function renderHFResults() {
+  if (hfResults.length === 0) {
+    $('hfResults').innerHTML = '<div class="model-empty">No results</div>';
+    return;
+  }
+  $('hfResults').innerHTML = hfResults.map(r => {
+    if (r.error) return `<div class="model-empty progress-error">${esc(r.error)}</div>`;
+    const dl = formatNum(r.downloads || 0);
+    const likes = formatNum(r.likes || 0);
+    const size = r.size && r.size > 0 ? (r.size > 1e9 ? (r.size/1e9).toFixed(1) + ' GB' : (r.size/1e6).toFixed(0) + ' MB') : '—';
+    const repoId = r.id || r.name;
+    const files = r.gguf_files || [];
+    const isExpanded = expandedRepos[repoId];
+    const selectedFile = selectedFileForRepo[repoId];
+    const filesHtml = files.length > 0 ? `
+      <div class="hf-files-list ${isExpanded ? 'open' : ''}" id="files-${esc(repoId)}">
+        ${files.map(f => {
+          const isSelected = selectedFile === f;
+          return `<div class="hf-file-item ${isSelected ? 'selected' : ''}" onclick="selectFileForRepo('${esc(repoId)}', '${esc(f)}')">📄 ${esc(f)}${isSelected ? ' ✓' : ''}</div>`;
+        }).join('')}
+      </div>
+    ` : '';
+    return `
+      <div class="hf-result">
+        <span class="icon">🤗</span>
+        <div class="info">
+          <div class="name">${esc(repoId)}</div>
+          <div class="meta">
+            <span>⬇ ${dl}</span>
+            <span>❤ ${likes}</span>
+            <span>📦 ${size}</span>
+          </div>
+          <button class="hf-files-toggle" onclick="toggleRepoFiles('${esc(repoId)}')">${isExpanded ? '▲' : '▼'} ${files.length} GGUF files</button>
+          ${filesHtml}
+        </div>
+        <button class="download-btn" onclick="event.stopPropagation(); startDownloadForRepo('${esc(repoId)}')">Download</button>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleRepoFiles(repoId) {
+  expandedRepos[repoId] = !expandedRepos[repoId];
+  renderHFResults();
+}
+
+function selectFileForRepo(repoId, filename) {
+  selectedFileForRepo[repoId] = filename;
+  renderHFResults();
+}
+
+// ── downloads ────────────────────────────────────────────────────────────────────
+async function startDownload(modelId) {
+  try {
+    const r = await fetch(`${API}/download`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model_id: modelId }),
+    });
+    const data = await r.json();
+    if (data.ok) {
+      showDownloadProgress(modelId);
+    } else {
+      alert('Download failed: ' + (data.error || 'unknown'));
+    }
+  } catch (e) {
+    alert('Download failed: ' + e.message);
+  }
+}
+
+async function startDownloadForRepo(repoId) {
+  // If a specific file is selected, use it as the allow pattern
+  const selectedFile = selectedFileForRepo[repoId];
+  let modelId = repoId;
+  if (selectedFile) {
+    // Pass as "repo_id:filename" so the server can parse it
+    modelId = `${repoId}:${selectedFile}`;
+  }
+  await startDownload(modelId);
+}
+
+function showDownloadProgress(modelId) {
+  $('downloadProgress').style.display = '';
+  renderDownloadList();
+  // poll for updates
+  downloadIntervals[modelId] = setInterval(() => pollDownloadStatus(modelId), 1000);
+}
+
+async function pollDownloadStatus(modelId) {
+  try {
+    const r = await fetch(`${API}/download/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model_id: modelId }),
+    });
+    const data = await r.json();
+    modelManagerStatus[modelId] = data;
+    renderDownloadList();
+    if (data.status === 'done' || data.status === 'error' || data.status === 'cancelled') {
+      clearInterval(downloadIntervals[modelId]);
+      delete downloadIntervals[modelId];
+      if (data.status === 'done') {
+        loadModels(); // refresh local list
+      }
+    }
+  } catch {}
+}
+
+function cancelDownload(modelId) {
+  fetch(`${API}/download/cancel`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model_id: modelId }),
+  }).then(() => renderDownloadList());
+}
+
+function renderDownloadList() {
+  const list = $('downloadList');
+  const entries = Object.entries(downloadIntervals);
+  if (entries.length === 0) {
+    list.innerHTML = '';
+    $('downloadProgress').style.display = 'none';
+    return;
+  }
+  list.innerHTML = entries.map(([id, _]) => {
+    const status = modelManagerStatus[id] || { status: 'queued' };
+    const pct = status.total > 0 ? Math.round((status.progress / status.total) * 100) : 0;
+    if (status.status === 'done') {
+      return `<div class="progress-done">✅ Done: ${esc(id)}</div>`;
+    }
+    if (status.status === 'error') {
+      return `<div class="progress-error">❌ ${esc(id)}: ${esc(status.error)}</div>`;
+    }
+    if (status.status === 'cancelled') {
+      return `<div class="progress-error">⛔ Cancelled: ${esc(id)}</div>`;
+    }
+    const pStr = status.total > 0 ? (status.progress / 1e6).toFixed(1) + ' / ' + (status.total / 1e6).toFixed(1) + ' MB' : '…';
+    return `
+      <div>
+        <div style="font-weight:600;font-size:.9rem">${esc(id)}</div>
+        <div class="progress-bar"><div class="fill" style="width:${pct}%"></div></div>
+        <div class="progress-text">${pct}% · ${pStr}</div>
+        <div class="progress-actions">
+          <button class="btn-stop" style="font-size:.78rem;padding:4px 10px" onclick="cancelDownload('${esc(id)}')">Cancel</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
 
 // ── model loading ───────────────────────────────────────────────────────────────
 async function loadModels() {
@@ -200,23 +461,27 @@ function renderModels(filter = '') {
     m.path.toLowerCase().includes(f)
   ) : models;
 
+  $('localCount').textContent = `(${models.length})`;
+
   if (filtered.length === 0) {
     $('modelList').innerHTML = `<div class="model-empty">${f ? 'No matches' : 'No models found'}</div>`;
     return;
   }
 
   $('modelList').innerHTML = filtered.map(m => `
-    <div class="model-item ${selectedModel === m.path ? 'selected' : ''}" onclick="selectModel('${m.path.replace(/'/g, "\\'")}')">
-      <span class="icon">📄</span>
-      <div class="info">
+    <div class="model-item ${selectedModel === m.path ? 'selected' : ''}">
+      <span class="icon" style="cursor:pointer" onclick="selectModel('${m.path.replace(/'/g, "\\'")}')">📄</span>
+      <div class="info" style="cursor:pointer" onclick="selectModel('${m.path.replace(/'/g, "\\'")}')">
         <div class="name">${esc(m.name)}</div>
         <div class="meta">${esc(m.dir)} · ${m.size_M} MB</div>
       </div>
+      <button class="btn-stop" style="font-size:.75rem;padding:4px 10px;opacity:.7" onclick="deleteModel('${m.path.replace(/'/g, "\\'")}', '${esc(m.name)}')">Delete</button>
     </div>
   `).join('');
 }
 
 function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function formatNum(n) { return n >= 1e6 ? (n/1e6).toFixed(1) + 'M' : n >= 1e3 ? (n/1e3).toFixed(1) + 'K' : String(n); }
 
 function selectModel(path) {
   selectedModel = path;
@@ -225,10 +490,31 @@ function selectModel(path) {
   updateConfigBar();
 }
 
+function parseHFUrl(input) {
+  // Handle full HF URLs: https://huggingface.co/org/repo[:file]
+  const urlMatch = input.match(/huggingface\.co\/([^/]+\/[^/:\s]+)/);
+  if (urlMatch) return urlMatch[1];
+  
+  // Handle "org/repo:revision-or-pattern" format
+  if (input.includes('/') && input.includes(':')) {
+    const [repo, part] = input.split(':');
+    // If part looks like a revision (has / or ^ or is a known branch), keep it as revision
+    // Otherwise treat as filename pattern
+    if (part.includes('/') || part.startsWith('^') || ['main', 'master'].includes(part)) {
+      return `${repo}:${part}`;
+    }
+    // Treat as filename pattern: use repo + :filename-pattern
+    return `${repo}:${part}`;
+  }
+  
+  // Just a repo ID
+  return input;
+}
+
 function selectManual() {
   const v = $('manualModel').value.trim();
   if (!v) return;
-  selectedModel = v;
+  selectedModel = parseHFUrl(v);
   renderModels($('modelSearch').value);
   updateConfigBar();
 }
@@ -264,6 +550,26 @@ async function doStop() {
 async function doRestart() {
   await doStop();
   setTimeout(doStart, 800);
+}
+
+async function deleteModel(path, name) {
+  if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
+  try {
+    const r = await fetch(`${API}/models/delete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path }),
+    });
+    const data = await r.json();
+    if (data.ok) {
+      alert(`Deleted ${name} (freed ${data.freed_mb} MB)`);
+      loadModels();
+    } else {
+      alert('Delete failed: ' + (data.error || 'unknown'));
+    }
+  } catch (e) {
+    alert('Delete failed: ' + e.message);
+  }
 }
 
 function updateConfigBar() {
